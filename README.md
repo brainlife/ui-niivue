@@ -113,22 +113,29 @@ The host itself must be on an allowed origin for the viewer to accept it.
 
 ### Controls
 
-- **Colour**: global direction, local direction, bundle colour (each TRX
-  group, or each file, in its own colour), fixed colour, or any per-point or
-  per-streamline scalar stored in the TRX file. For scalars, **Colormap** and
-  **Min**/**Max** set the mapping; the range is filled from the data.
-- **Radius** (mm) sets tube thickness. **Stride** draws every Nth streamline.
-  **Min length** (mm) hides shorter streamlines. **Opacity** is a slider.
-- **Groups**: a TRX file with groups gets a side list to show or hide each one,
-  with Show all and Hide all. Streamlines that belong to no group are listed
-  as one more group, "Other streamlines".
-- **Clip** (shown only with a `background` volume, since clip planes cut the
-  volume and not the tracts) starts on as a cutaway, so the 3D view shows the
-  tracts inside the brain. It removes what lies left of **X**, behind **Y** and
-  above **Z**; Y starts fully forward, so the cut first takes the upper quarter
-  of the hemisphere facing the camera.
-- **Screenshot** saves the view as `tracts.png`.
-- **View**, **Layout** and **EqualSize** change the slice and 3D arrangement.
+The header groups the controls in three boxes.
+
+- **View**: **Show** picks 3D only, slices plus 3D, slices only, or one slice
+  plane; **Layout** and **Equal size** arrange the panels; **Screenshot** saves
+  the view as `tracts.png`.
+- **Tracts**:
+  - **Colour**: global direction, local direction, bundle colour (each TRX
+    group, or each file, in its own colour), fixed colour, or any per-point or
+    per-streamline scalar stored in the TRX file. For scalars, **Colormap** and
+    **Min**/**Max** set the mapping; the range is filled from the data.
+  - **Thickness** (mm, default 0.5) is the tube radius; tubes have 7 sides so
+    they look round and shaded in 3D. **Stride** draws every Nth streamline.
+    **Min length** (mm) hides shorter streamlines. **Opacity** is a slider.
+  - **Groups**: a TRX file with groups gets a side list to show or hide each
+    one, with Show all and Hide all. Streamlines that belong to no group are
+    listed as one more group, "Other streamlines".
+- **3D brain** (shown only with a `background` volume, since clip planes cut
+  the volume and not the tracts): **Cut away** starts on, so the 3D view shows
+  the tracts inside the brain. It removes what lies left of **X**, behind **Y**
+  and above **Z**; Y starts fully forward, so the cut first takes the upper
+  quarter of the hemisphere facing the camera.
+
+The Tracts and 3D brain boxes appear only for tract datatypes.
 
 ## NiiVue 1.0 migration
 

@@ -24,7 +24,7 @@ export function tractOptionsFor(state, { groupNames = [], fileColor } = {}) {
   // With every group ticked no mask is needed (a mask would only ever drop streamlines).
   const everyGroup = hasGroups && groupNames.every(name => visible.includes(name));
   const options = {
-    fiberRadius: state.radius, fiberSides: 3, decimation: state.stride, minLength: state.minLength,
+    fiberRadius: state.radius, fiberSides: 7, decimation: state.stride, minLength: state.minLength,
     visibleGroups: hasGroups && !everyGroup ? visible : null,
     groupColors: null,
   };

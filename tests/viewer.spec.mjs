@@ -79,9 +79,9 @@ test('tract removal resolves shifting indices and radius stays visible', async (
   expect(await page.evaluate(() => window.testViewer.meshes.map(m => m.tractOptions.colorBy))).toEqual(['fixed', 'fixed']);
   await page.locator('.tract-row').filter({ hasText: 'left' }).locator('input').uncheck();
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.map(m => m.name))).toEqual(['right']);
-  await page.locator('#fiberRadius').fill('0.5');
+  await page.locator('#fiberRadius').fill('0.8');
   await page.locator('#fiberRadius').dispatchEvent('change');
-  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes[0].tractOptions.fiberRadius)).toBe(0.5);
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes[0].tractOptions.fiberRadius)).toBe(0.8);
   await page.click('#tractClearAll');
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(0);
   expect(errors).toEqual([]);
@@ -151,7 +151,7 @@ for (const [datatype, file] of [['neuro/track/tck', 'tracts.tck'], ['neuro/track
     const errors = await openViewer(page, { datatype, files: [{ url: '/fixture/' + file, name: file }] });
     await expect.poll(() => page.evaluate(() => window.testViewer?.meshes[0]?.trx?.offsets.length)).toBe(4);
     expect(await page.evaluate(() => window.testViewer.meshes.length)).toBe(1);
-    expect(await page.evaluate(() => window.testViewer.meshes[0].tractOptions.fiberRadius)).toBe(0.1);
+    expect(await page.evaluate(() => window.testViewer.meshes[0].tractOptions.fiberRadius)).toBe(0.5);
     expect(errors).toEqual([]);
   });
 
@@ -263,7 +263,7 @@ test('a file without groups is built once, with the control options', async ({ p
   expect(await page.evaluate(() => window.tractCalls.set)).toBe(0);
   const added = await page.evaluate(() => window.tractCalls.add);
   expect(added).toHaveLength(1);
-  expect(added[0]).toMatchObject({ fiberRadius: 0.1, fiberSides: 3, decimation: 1, minLength: 0, colorBy: 'global' });
+  expect(added[0]).toMatchObject({ fiberRadius: 0.5, fiberSides: 7, decimation: 1, minLength: 0, colorBy: 'global' });
   expect((await options(page)).colorBy).toBe('global');
   expect(errors).toEqual([]);
 });
@@ -438,6 +438,20 @@ test('without a background, or when it fails to load, there is no clip to show',
   await expect(page.locator('#screenshotBtn')).toBeVisible();
   await expect(page.locator('#clipControls')).toBeHidden();
   expect(await page.evaluate(() => window.testViewer.isClipPlaneCutaway)).toBe(false);
+});
+
+test('controls are grouped as View, Tracts and 3D brain; tract groups only show for tracts', async ({ page }) => {
+  await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/fixture/mask.nii', name: 'mask.nii' } });
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  await expect(page.locator('header fieldset:visible legend')).toHaveText(['View', 'Tracts', '3D brain']);
+  for (const [group, ids] of Object.entries({ View: ['sliceType', 'layoutSelect', 'equalCheck', 'screenshotBtn'],
+    Tracts: ['fiberColor', 'fiberColormap', 'fiberCalMin', 'fiberCalMax', 'fiberRadius', 'fiberDecimation', 'fiberMinLength', 'fiberOpacity'],
+    '3D brain': ['clipCheck', 'clipX', 'clipY', 'clipZ'] }))
+    for (const id of ids) await expect(page.locator('header fieldset').filter({ has: page.locator('legend', { hasText: group }) }).locator('#' + id)).toBeVisible();
+  await openViewer(page, { datatype: 'neuro/mask', path: '/fixture/mask.nii', name: 'mask.nii' });
+  await expect.poll(() => page.evaluate(() => window.testViewer?.volumes.length)).toBe(1);
+  await expect(page.locator('header fieldset:visible legend')).toHaveText(['View']);
+  await expect(page.locator('#screenshotBtn')).toBeHidden();
 });
 
 test('the screenshot button downloads tracts.png', async ({ page }) => {

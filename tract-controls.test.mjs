@@ -37,7 +37,7 @@ test('scalar colouring passes colormap and range through', () => {
 
 test('common options are always set', () => {
   const o = tractOptionsFor(base, { groupNames: ['A'] });
-  assert.equal(o.fiberRadius, 0.1); assert.equal(o.fiberSides, 3); assert.equal(o.decimation, 2); assert.equal(o.minLength, 10);
+  assert.equal(o.fiberRadius, 0.1); assert.equal(o.fiberSides, 7); assert.equal(o.decimation, 2); assert.equal(o.minLength, 10);
   assert.deepEqual(o.visibleGroups, []);
   assert.equal(tractOptionsFor(base, { groupNames: [] }).visibleGroups, null);
 });

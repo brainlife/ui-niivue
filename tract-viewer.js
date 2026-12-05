@@ -302,7 +302,7 @@ function injectTractStyles() {
 function setupViewControls(nv) {
   const clipCheck = byId("clipCheck");
   const [clipX, clipY, clipZ] = ["clipX", "clipY", "clipZ"].map(byId);
-  byId("tractViewControls").hidden = false;
+  for (const id of ["tractControls", "screenshotBtn"]) byId(id).hidden = false;
   const applyClip = () => {
     nv.isClipPlaneCutaway = clipCheck.checked;
     if (!clipCheck.checked) return nv.setClipPlanes([[2, 0, 0]]);
@@ -344,7 +344,7 @@ function createTractControls(nv) {
       colormap: byId("fiberColormap").value,
       calMin: numberOrUndefined("fiberCalMin"),
       calMax: numberOrUndefined("fiberCalMax"),
-      radius: Number(byId("fiberRadius").value) || 0.1,
+      radius: Number(byId("fiberRadius").value) || 0.5,
       stride: Number(byId("fiberDecimation").value) || 1,
       minLength: Number(byId("fiberMinLength").value) || 0,
       visibleGroups: groups ? groups.names.filter((name, i) => groups.checks[i].checked) : [],
