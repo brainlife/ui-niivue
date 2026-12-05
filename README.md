@@ -122,7 +122,9 @@ The host itself must be on an allowed origin for the viewer to accept it.
 - **Groups**: a TRX file with groups gets a side list to show or hide each one,
   with Show all and Hide all. Streamlines that belong to no group are listed
   as one more group, "Other streamlines".
-- **Clip** turns on a clip plane; the slider sets its depth.
+- **Clip** turns on a clip plane; the slider sets its depth. With a `background`
+  volume, Clip starts on as a cutaway: the upper quarter of the hemisphere facing
+  the camera is removed, so the 3D view shows the tracts inside the brain.
 - **Screenshot** saves the view as `tracts.png`.
 - **View**, **Layout** and **EqualSize** change the slice and 3D arrangement.
 

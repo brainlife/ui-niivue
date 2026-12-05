@@ -421,6 +421,31 @@ test('the clip plane follows its slider and can be switched off', async ({ page 
   expect(errors).toEqual([]);
 });
 
+test('with a background, the 3D view opens cut away to show the tracts inside', async ({ page }) => {
+  const errors = await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/fixture/mask.nii', name: 'mask.nii' } });
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  await expect(page.locator('#clipCheck')).toBeChecked();
+  const planes = () => page.evaluate(() => { const nv = window.testViewer; return [nv.isClipPlaneCutaway, nv.getClipPlaneDepthAziElev(0), nv.getClipPlaneDepthAziElev(1), nv.clipPlaneColor[3]]; });
+  expect(await planes()).toEqual([true, [0, 90, 0], [0, 0, -90], 0]);
+  await page.locator('#clipDepth').fill('0.4');
+  await expect.poll(async () => (await planes())[1][0]).toBeCloseTo(0.4, 5);
+  await page.uncheck('#clipCheck');
+  await expect.poll(async () => (await planes())[0]).toBe(false);
+  expect((await planes())[1][0]).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('without a background, or when it fails to load, the clip starts off', async ({ page }) => {
+  await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/missing/bg.nii', name: 'missing.nii' } });
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  await expect(page.locator('#clipCheck')).not.toBeChecked();
+  expect(await page.evaluate(() => window.testViewer.isClipPlaneCutaway)).toBe(false);
+  await openViewer(page, trxConfig('tracts.trx'));
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  await expect(page.locator('#clipCheck')).not.toBeChecked();
+  expect(await page.evaluate(() => window.testViewer.isClipPlaneCutaway)).toBe(false);
+});
+
 test('the screenshot button downloads tracts.png', async ({ page }) => {
   const errors = await openViewer(page, trxConfig('tracts.trx'));
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);

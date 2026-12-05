@@ -30,10 +30,11 @@ export async function startTractViewer(nv, meshLoader, config) {
     ensureBanner().textContent = "Zarr Vectors support is coming";
     return;
   }
-  setupViewControls(nv);
+  const viewControls = setupViewControls(nv);
   if (config.background?.url) {
     try {
       await nv.loadVolumes([{ url: config.background.url, name: config.background.name, colormap: "gray" }]);
+      viewControls.openUp();
     } catch (error) {
       console.error("Unable to load background image:", error);
       bannerLine("background").textContent = "Background image could not be loaded";
@@ -294,18 +295,32 @@ function injectTractStyles() {
 }
 
 // Clip plane and screenshot. A depth of 2 lies outside the volume, which disables the plane.
+// With a background volume, Clip is a cutaway instead: it removes the upper quarter of the
+// hemisphere facing the default camera so the 3D view shows the tracts inside the brain,
+// and the slider moves the side of the cut. openUp() switches that on once the volume loads.
 function setupViewControls(nv) {
   const clipCheck = document.getElementById("clipCheck");
   const clipDepth = document.getElementById("clipDepth");
   const screenshot = document.getElementById("screenshotBtn");
   document.getElementById("tractViewControls").hidden = false;
+  let cutaway = false;
   const applyClip = () => {
-    if (clipCheck.checked) nv.setClipPlaneDepthAziElev(Number(clipDepth.value), 270, 0);
-    else nv.setClipPlaneDepthAziElev(2, 0, 0);
+    nv.isClipPlaneCutaway = cutaway && clipCheck.checked;
+    if (!clipCheck.checked) nv.setClipPlanes([[2, 0, 0]]);
+    else if (cutaway) nv.setClipPlanes([[Number(clipDepth.value), 90, 0], [0, 0, -90]]);
+    else nv.setClipPlaneDepthAziElev(Number(clipDepth.value), 270, 0);
   };
   clipCheck.addEventListener("change", applyClip);
   clipDepth.addEventListener("input", applyClip);
   screenshot.addEventListener("click", () => nv.saveBitmap("tracts.png"));
+  return {
+    openUp() {
+      cutaway = true;
+      nv.clipPlaneColor = [0, 0, 0, 0];
+      clipCheck.checked = true;
+      applyClip();
+    },
+  };
 }
 
 const byId = id => document.getElementById(id);
