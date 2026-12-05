@@ -237,28 +237,33 @@ function ensureTractPanel() {
     panel = document.createElement("aside");
     panel.id = "tractPanel";
     Object.assign(panel.style, {
-      display: "none", position: "absolute", top: "0", left: "0",
-      width: "260px", maxHeight: "100%", overflowY: "auto",
-      background: "rgba(255,255,255,0.92)", borderRight: "1px solid #ccc",
-      boxSizing: "border-box", padding: "8px", fontSize: "12px", zIndex: "10",
+      display: "none", position: "absolute",
+      top: "10px", left: "10px", width: "250px", maxHeight: "calc(100% - 20px)", overflowY: "auto",
+      background: "rgba(255,255,255,0.96)", border: "1px solid #e2e8f0", borderRadius: "10px",
+      boxShadow: "0 4px 16px rgba(0,0,0,0.25)", boxSizing: "border-box", padding: "10px",
+      font: '400 12px/1.4 "DM Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+      color: "#2d3748", zIndex: "10",
     });
 
     const h = document.createElement("h4");
     h.textContent = "Tracts";
-    h.style.margin = "0 0 6px";
+    Object.assign(h.style, { margin: "0 0 8px", fontSize: "13px", fontWeight: "500" });
 
     const actions = document.createElement("div");
-    Object.assign(actions.style, { display: "flex", gap: "6px", marginBottom: "6px" });
+    Object.assign(actions.style, { display: "flex", gap: "6px", marginBottom: "8px" });
     const selectAll = document.createElement("button");
     selectAll.id = "tractSelectAll"; selectAll.type = "button"; selectAll.textContent = "Select all";
     const clearAll = document.createElement("button");
     clearAll.id = "tractClearAll"; clearAll.type = "button"; clearAll.textContent = "Clear all";
-    [selectAll, clearAll].forEach(b => Object.assign(b.style, { flex: "1", cursor: "pointer", fontSize: "11px", padding: "2px 4px" }));
+    [selectAll, clearAll].forEach(b => Object.assign(b.style, {
+      flex: "1", height: "26px", border: "0", borderRadius: "6px", cursor: "pointer", font: "inherit",
+      fontSize: "11px", fontWeight: "500", background: "rgba(61,106,146,0.12)", color: "#3d6a92",
+    }));
     actions.append(selectAll, clearAll);
 
     const summary = document.createElement("div");
     summary.id = "tractSummary";
-    Object.assign(summary.style, { color: "#555", marginBottom: "6px", fontSize: "11px" });
+    Object.assign(summary.style, { color: "#718096", marginBottom: "6px", fontSize: "11px" });
 
     const list = document.createElement("div");
     list.id = "tractList";
@@ -286,10 +291,12 @@ function injectTractStyles() {
   const style = document.createElement("style");
   style.id = "tractSelectorStyles";
   style.textContent = `
-    .tract-row { display:flex; align-items:center; gap:6px; padding:2px 0; cursor:pointer; }
-    .tract-swatch { display:inline-block; width:10px; height:10px; border-radius:2px; flex:0 0 auto; }
+    .tract-row { display:flex; align-items:center; gap:8px; padding:4px 6px; border-radius:6px; cursor:pointer; }
+    .tract-row:hover { background:#f7fafc; }
+    .tract-row input[type="checkbox"] { width:14px; height:14px; margin:0; accent-color:#3d6a92; cursor:pointer; }
+    .tract-swatch { display:inline-block; width:10px; height:10px; border-radius:50%; flex:0 0 auto; }
     .tract-name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .tract-size { color:#888; flex:0 0 auto; }
+    .tract-size { color:#718096; font-variant-numeric:tabular-nums; flex:0 0 auto; }
   `;
   document.head.appendChild(style);
 }

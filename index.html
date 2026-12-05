@@ -6,96 +6,187 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NiiVue Viewer with Controls</title>
   <style>
+    /* brainlife-lite look: DM Sans, its primary and slate text colours, light rounded controls. */
+    @font-face {
+      font-family: "DM Sans Variable";
+      font-style: normal;
+      font-display: swap;
+      font-weight: 100 1000;
+      src: url(assets/dm-sans-latin-wght-normal.woff2) format("woff2-variations");
+    }
+    :root {
+      --font: "DM Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --primary: #3d6a92;
+      --primary-tint: rgba(61, 106, 146, 0.12);
+      --primary-tint-hover: rgba(61, 106, 146, 0.22);
+      --primary-ring: rgba(61, 106, 146, 0.3);
+      --text: #2d3748;
+      --text-muted: #718096;
+      --border: #e2e8f0;
+      --control-border: #cbd5e0;
+      --surface-muted: #f7fafc;
+      --error: #d0494f;
+      --radius: 6px;
+      accent-color: var(--primary);
+    }
     body {
       margin: 0;
       display: flex;
       flex-direction: column;
       height: 100vh;
+      font: 400 13px/1.4 var(--font);
+      color: var(--text);
+      background: #fff;
     }
+    button, input, select, textarea { font: inherit; color: inherit; }
     header {
-      padding: 6px 10px;
-      background-color: #f0f0f0;
+      padding: 8px 12px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      font: 13px system-ui, sans-serif;
+      gap: 10px;
     }
     header fieldset {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 6px 8px;
       margin: 0;
-      padding: 2px 10px 6px;
-      border: 1px solid #ccc;
-      border-radius: 6px;
+      padding: 2px 12px 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
       background: #fff;
     }
     header fieldset[hidden] { display: none; }
+    /* Short groups first, so View and 3D brain share a row and Tracts takes the next. */
+    #clipControls { order: 1; }
+    #tractControls { order: 2; }
     header legend {
       padding: 0 4px;
-      font-weight: 600;
-      color: #444;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
     }
+    header label { color: var(--text-muted); }
+    select, input[type="number"] {
+      box-sizing: border-box;
+      height: 28px;
+      padding: 0 8px;
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius);
+      background-color: #fff;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    select {
+      appearance: none;
+      padding-right: 26px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23718096' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 9px center;
+      cursor: pointer;
+    }
+    select:hover, input[type="number"]:hover { border-color: #a0aec0; }
+    select:focus-visible, input[type="number"]:focus-visible {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-ring);
+    }
+    button {
+      height: 28px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: var(--radius);
+      background: var(--primary-tint);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+    button:hover { background: var(--primary-tint-hover); }
+    button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-ring); }
+    button:disabled { opacity: 0.5; cursor: default; }
+    input[type="checkbox"] { width: 15px; height: 15px; margin: 0; cursor: pointer; }
+    input[type="range"] { width: 96px; margin: 0; cursor: pointer; }
     #canvas-container {
       flex: 1;
       display: flex;
       justify-content: center;
       align-items: center;
       position: relative;
+      min-height: 0;
+      background: #000;
     }
     canvas {
       width: 100%;
       height: 100%;
     }
-    /* Tract selector sidebar (only shown for .tck tractograms) */
+    /* Status lines (budget, background failure) and load errors. */
+    #tractBanner, body > [role="alert"] {
+      padding: 6px 12px;
+      font-size: 12px;
+      background: var(--primary-tint);
+      color: var(--text);
+    }
+    #tractBanner:empty { display: none; }
+    #tractBanner button { height: 24px; padding: 0 10px; margin-left: 2px; background: #fff; }
+    body > [role="alert"] { background: rgba(208, 73, 79, 0.12); color: var(--error); }
+    /* Tract groups panel (shown for tractograms with groups or bundles). */
     #tractPanel {
       display: none;
       position: absolute;
-      top: 0;
-      left: 0;
-      width: 260px;
-      max-height: 100%;
+      top: 10px;
+      left: 10px;
+      width: 250px;
+      max-height: calc(100% - 20px);
       overflow-y: auto;
-      background: rgba(255, 255, 255, 0.92);
-      border-right: 1px solid #ccc;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
       box-sizing: border-box;
-      padding: 8px;
+      padding: 10px;
       font-size: 12px;
       z-index: 10;
     }
     #tractPanel h4 {
-      margin: 0 0 6px;
+      margin: 0 0 8px;
       font-size: 13px;
+      font-weight: 500;
     }
     #tractPanel .tract-actions {
       display: flex;
       gap: 6px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     #tractPanel .tract-actions button {
       flex: 1;
-      cursor: pointer;
+      height: 26px;
       font-size: 11px;
-      padding: 2px 4px;
     }
     #tractSummary {
-      color: #555;
+      color: var(--text-muted);
       margin-bottom: 6px;
       font-size: 11px;
     }
+    #tractSummary:empty { display: none; }
     .tract-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 2px 0;
+      gap: 8px;
+      padding: 4px 6px;
+      border-radius: var(--radius);
       cursor: pointer;
     }
+    .tract-row:hover { background: var(--surface-muted); }
+    .tract-row input[type="checkbox"] { width: 14px; height: 14px; }
     .tract-swatch {
       display: inline-block;
       width: 10px;
       height: 10px;
-      border-radius: 2px;
+      border-radius: 50%;
       flex: 0 0 auto;
     }
     .tract-name {
@@ -105,9 +196,33 @@
       white-space: nowrap;
     }
     .tract-size {
-      color: #888;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
       flex: 0 0 auto;
     }
+    /* brainlife.io badge, bottom-right of the viewer. */
+    #brainlifeBadge {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px 4px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      font-size: 11px;
+      color: var(--text-muted);
+      opacity: 0.85;
+      transition: opacity 0.15s;
+    }
+    #brainlifeBadge:hover { opacity: 1; }
+    #brainlifeBadge a { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: none; }
+    #brainlifeBadge a:hover { color: var(--primary); }
+    #brainlifeBadge .brand { color: var(--text); font-weight: 500; }
+    #brainlifeBadge img { height: 16px; width: auto; display: block; }
   </style>
 </head>
 <body>
@@ -189,11 +304,14 @@
       <div id="tractList"></div>
     </aside>
     <canvas id="gl1"></canvas>
+    <div id="brainlifeBadge">
+      <a href="https://brainlife.io" target="_blank" rel="noopener" title="brainlife.io">
+        <img src="assets/brainlife-logo.svg" alt="" width="21" height="16" /><span class="brand">brainlife.io</span>
+      </a>
+      <span aria-hidden="true">&middot;</span>
+      <a href="https://niivue.com" target="_blank" rel="noopener">powered by NiiVue</a>
+    </div>
   </main>
-
-  <footer>
-    <label id="shaders">Shaders: </label>
-  </footer>
 
   <!-- Your bundled JavaScript file -->
   <script type="module" src="index.js" async></script>

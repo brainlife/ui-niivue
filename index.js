@@ -41,6 +41,12 @@ const nv1 = new niivue.NiiVue({
   isDragDropEnabled: true,
   isRulerVisible: true,
   is3DCrosshairVisible: true,
+  // Quieter canvas defaults: a thin brainlife light-blue crosshair instead of thick red
+  // (red clashes with left-right tracts), and light grey labels kept in the tile corners.
+  crosshairColor: [0.23, 0.62, 0.82, 1],
+  crosshairWidth: 1,
+  fontColor: [0.8, 0.82, 0.85, 1],
+  orientationTextPosition: "corner",
 });
 
 nv1.addEventListener("locationChange", event => handleIntensityChange(event.detail));

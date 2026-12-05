@@ -544,3 +544,29 @@ test('budget messages sit beside the background failure message', async ({ page 
   await expect(banner).toContainText('Background image could not be loaded');
   expect(errors).toEqual([]);
 });
+
+test('a brainlife badge links out, the Shaders footer is gone, and the chrome uses one font', async ({ page }) => {
+  const errors = await openViewer(page, trxConfig('tracts.trx'));
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  const badge = page.locator('#brainlifeBadge');
+  await expect(badge).toBeVisible();
+  const logo = badge.locator('a[href="https://brainlife.io"]');
+  await expect(logo).toHaveAttribute('target', '_blank');
+  await expect(logo.locator('img')).toHaveJSProperty('complete', true);
+  expect(await logo.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  const niivue = badge.locator('a[href="https://niivue.com"]');
+  await expect(niivue).toHaveText(/powered by NiiVue/i);
+  await expect(niivue).toHaveAttribute('target', '_blank');
+  await expect(page.locator('#shaders')).toHaveCount(0);
+  await expect(page.getByText('Shaders:')).toHaveCount(0);
+  // The badge sits inside the viewer area and clear of the group panel.
+  const [box, panel, main] = await Promise.all([badge.boundingBox(), page.locator('#tractPanel').boundingBox(), page.locator('#canvas-container').boundingBox()]);
+  expect(box.x).toBeGreaterThan(panel.x + panel.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(main.y + main.height);
+  const fonts = await page.evaluate(() => ['label[for="sliceType"]', '#sliceType', '#tractSelectAll', '.tract-row', 'header legend']
+    .map(selector => getComputedStyle(document.querySelector(selector)).fontFamily));
+  expect(new Set(fonts).size).toBe(1);
+  expect(fonts[0]).toContain('DM Sans');
+  expect(await page.evaluate(() => document.fonts.load('12px "DM Sans Variable"').then(faces => faces.length))).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

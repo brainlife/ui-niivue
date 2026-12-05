@@ -148,8 +148,15 @@ imports and dynamic codecs for the static Warehouse `/ui/niivue/` host.
 
 Deploy `index.html`, `index.js`, `dist/index.js`, `volume-config.js`,
 `mesh-loader.js`, `csd-mesh.js`, `csd-overlay.js`, `csd-glyphs.js`,
-`config-channel.js`, `tract-config.js`, `tract-controls.js`, and
-`tract-viewer.js` together.
+`config-channel.js`, `tract-config.js`, `tract-controls.js`,
+`tract-viewer.js`, and the `assets/` folder (`brainlife-logo.svg`,
+`dm-sans-latin-wght-normal.woff2`, `DM-Sans-OFL.txt`) together.
+
+The page uses brainlife-lite's look: the DM Sans font (bundled from
+`@fontsource-variable/dm-sans`, SIL Open Font License, see
+`assets/DM-Sans-OFL.txt`), its primary colour `#3d6a92` and light, rounded
+controls. A small badge in the bottom-right corner of the viewer links to
+brainlife.io and says "powered by NiiVue".
 Warehouse-next's existing `window.config` contract remains compatible.
 
 The migration uses `NiiVue`, reactive display properties, `locationChange`
