@@ -446,6 +446,32 @@ test('with a background, the 3D view opens cut away and X, Y and Z move the cut'
   expect(errors).toEqual([]);
 });
 
+test('the mouse wheel zooms the 3D view and leaves the cut alone', async ({ page }) => {
+  const errors = await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/fixture/mask.nii', name: 'mask.nii' } });
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  await expect(page.locator('#clipCheck')).toBeChecked();
+  // The centre of the 3D tile, in client pixels.
+  const at = await page.evaluate(() => {
+    const nv = window.testViewer, canvas = document.getElementById('gl1'), rect = canvas.getBoundingClientRect();
+    for (let y = rect.top + 2; y < rect.bottom; y += 6) for (let x = rect.left + 2; x < rect.right; x += 6) {
+      const px = nv.clientToCanvas(x, y);
+      if (px && nv.hitTest(px[0], px[1])?.isRender) return { x: x + 20, y: y + 20 };
+    }
+    return null;
+  });
+  expect(at).not.toBeNull();
+  const state = () => page.evaluate(() => [window.testViewer.scaleMultiplier, window.testViewer.getClipPlaneDepthAziElev(0)[0]]);
+  const [zoom, depth] = await state();
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => (await state())[0]).toBeGreaterThan(zoom);
+  expect((await state())[1]).toBe(depth);
+  for (const _ of [1, 2, 3]) await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await state())[0]).toBeLessThan(zoom);
+  expect((await state())[1]).toBe(depth);
+  expect(errors).toEqual([]);
+});
+
 test('without a background, or when it fails to load, there is no clip to show', async ({ page }) => {
   await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/missing/bg.nii', name: 'missing.nii' } });
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);

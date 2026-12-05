@@ -318,6 +318,18 @@ function setupViewControls(nv) {
   for (const slider of [clipX, clipY, clipZ]) slider.addEventListener("input", applyClip);
   clipCheck.addEventListener("change", applyClip);
   byId("screenshotBtn").addEventListener("click", () => nv.saveBitmap("tracts.png"));
+  // Over the 3D tile NiiVue's wheel moves an active clip plane instead of zooming,
+  // and the cutaway always has one, so the wheel zooms the 3D view here and the cut
+  // stays with the X/Y/Z sliders. Capture on the container runs before NiiVue's
+  // listener on the canvas.
+  byId("canvas-container").addEventListener("wheel", event => {
+    const px = nv.clientToCanvas(event.clientX, event.clientY);
+    if (!px || !nv.hitTest(px[0], px[1])?.isRender) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const step = Math.exp(-Math.max(-300, Math.min(300, event.deltaY)) * 0.0008);
+    nv.scaleMultiplier = Math.max(0.3, Math.min(10, nv.scaleMultiplier * step));
+  }, { capture: true, passive: false });
   return {
     openUp() {
       byId("clipControls").hidden = false;

@@ -136,6 +136,9 @@ The header groups the controls in three boxes.
   and above **Z**; Y starts fully forward, so the cut first takes the upper
   quarter of the hemisphere facing the camera.
 
+In the 3D panel, drag to rotate and use the mouse wheel (or a trackpad scroll)
+to zoom; the wheel never moves the cut, which follows the X, Y and Z sliders.
+
 The Tracts and 3D brain boxes appear only for tract datatypes.
 
 ## NiiVue 1.0 migration
