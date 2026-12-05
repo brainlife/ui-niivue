@@ -446,6 +446,39 @@ test('with a background, the 3D view opens cut away and X, Y and Z move the cut'
   expect(errors).toEqual([]);
 });
 
+test('WMC bundles from the tractview config load as groups in their manifest colours, with surfaces', async ({ page }) => {
+  const requested = [];
+  const bundles = {
+    '1.json': { coords: [[[0, 10, 20], [0, 0, 0], [0, 0, 0]], [[0, 10, 20], [2, 2, 2], [0, 0, 0]]] },  // axes layout
+    '2.json': { coords: [[[0, 0, 0], [0, 0, 10], [0, 0, 20], [0, 0, 30]]] },                         // points layout
+    'bad.json': { coords: [[[0, 1]]] },
+  };
+  const vtk = '# vtk DataFile Version 3.0\nsurface\nASCII\nDATASET POLYDATA\nPOINTS 3 float\n0 0 0\n10 0 0\n0 10 0\nPOLYGONS 1 4\n3 0 1 2\n';
+  await page.route('**/wmcdata/**', route => {
+    const url = new URL(route.request().url());
+    requested.push(url.pathname + url.search);
+    const file = url.pathname.split('/').pop();
+    if (file.endsWith('.vtk')) return route.fulfill({ contentType: 'application/octet-stream', body: vtk });
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(bundles[file]) });
+  });
+  await page.addInitScript(() => localStorage.setItem('jwt', 'TOKEN'));
+  const errors = await openViewer(page, {
+    tracts: [
+      { name: 'forceps minor', color: [1, 0, 0], filename: '1.json', url: '/wmcdata/tracts/1.json' },
+      { name: 'CST R', color: [0, 0, 1], filename: '2.json', url: '/wmcdata/tracts/2.json' },
+      { name: 'broken', filename: 'bad.json', url: '/wmcdata/tracts/bad.json' },
+    ],
+    surfaces: [{ name: 'Left-Cerebral-White-Matter', color: { r: 245, g: 245, b: 245 }, url: '/wmcdata/surfaces/2.vtk' }],
+  });
+  await expect(page.locator('#tractPanel .tract-row')).toHaveText([/forceps minor\s*2/, /CST R\s*1/]);
+  await expect(page.locator('#tractPanel .tract-row').first().locator('.tract-swatch')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+  await expect.poll(async () => (await options(page))?.colorBy).toBe('dps:bundle shade');
+  await expect(page.locator('#tractBanner')).toContainText('Could not load: broken');
+  await expect.poll(() => page.evaluate(() => window.testViewer.meshes.map(m => [m.name, m.opacity < 1]))).toEqual([['wmc.trx', false], ['Left-Cerebral-White-Matter', true]]);
+  expect(requested.every(path => path.includes('at=TOKEN'))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('the mouse wheel zooms the 3D view and leaves the cut alone', async ({ page }) => {
   const errors = await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/fixture/mask.nii', name: 'mask.nii' } });
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);

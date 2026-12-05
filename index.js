@@ -3,8 +3,8 @@ import { volumeOptions } from "./volume-config.js";
 import { attachCsdOverlay } from "./csd-overlay.js";
 import { createMeshLoader } from "./mesh-loader.js";
 import { receiveConfig } from "./config-channel.js";
-import { isTractDatatype } from "./tract-config.js";
-import { startTractViewer } from "./tract-viewer.js";
+import { isTractDatatype, isWmcConfig } from "./tract-config.js";
+import { startTractViewer, startWmcViewer } from "./tract-viewer.js";
 
 const debugConfig = { path: "../images/mni152.nii.gz" };
 
@@ -65,11 +65,12 @@ const config = received || debugConfig;
 nv1.volumeIsNearestInterpolation = config.datatype === "neuro/mask";
 await nv1.attachTo("gl1");
 
-if (isTractDatatype(config.datatype)) {
+if (isTractDatatype(config.datatype) || isWmcConfig(config)) {
   // Tracts are easiest to read with slices for context next to the 3D render.
   drop.value = "combined";
   drop.onchange();
-  await startTractViewer(nv1, meshLoader, config);
+  if (isWmcConfig(config)) await startWmcViewer(nv1, meshLoader, config);
+  else await startTractViewer(nv1, meshLoader, config);
 } else {
   await nv1.loadVolumes([volumeOptions(config)]);
   if (config.datatype === "neuro/csd") {

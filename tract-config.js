@@ -12,6 +12,11 @@ export function isTractDatatype(datatype) {
   return TRACT_DATATYPES.includes(datatype);
 }
 
+// brainlife's warehouse gives WMC viewers `{ tracts, surfaces }` without a datatype.
+export function isWmcConfig(config) {
+  return config?.datatype === 'neuro/wmc' || Array.isArray(config?.tracts);
+}
+
 export function tractFiles(config) {
   return config?.files || config?.meshes || [];
 }

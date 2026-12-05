@@ -78,6 +78,30 @@ when `files` is absent, and `tckBudgetBytes` when `budgetBytes` is absent.
 of bundles (`meshes`): only the first bundle loads at start, and the others
 load or unload as they are ticked.
 
+### White matter classification (`neuro/wmc`)
+
+The viewer also opens WMC data from the config brainlife's warehouse already
+builds for its WMC viewer (`tractview.vue`): `{ tracts, surfaces }`, or any
+config with `datatype: 'neuro/wmc'`.
+
+```js
+window.config = {
+  tracts: [{ name: 'forcepsMinor', color: [0.81, 0.26, 0.0], url: '.../tracts/1.json' }],
+  surfaces: [{ name: 'Left-Cerebral-White-Matter', color: { r: 245, g: 245, b: 245 }, url: '.../surfaces/2.vtk' }],
+};
+```
+
+- Each bundle JSON holds `coords`, read with the same rules as tractview: axes
+  or points layout, MATLAB singleton wrappers, and `coordinateLayout` on the
+  bundle or its manifest entry for a 3x3 streamline.
+- The bundles become one in-memory TRX with a group per bundle, so the group
+  list, bundle colour (in each bundle's manifest colour), shading and all the
+  controls work as for a TRX file. A bundle that cannot be read is named in the
+  banner and the others still load.
+- Surfaces (VTK) load as translucent meshes in their colour.
+- As in tractview, the brainlife sign-in token (`localStorage.jwt`) is added to
+  each URL that has none.
+
 ### Size budget
 
 If `size` is unknown or at most `budgetBytes`, the file loads in full. If it is
@@ -153,7 +177,7 @@ imports and dynamic codecs for the static Warehouse `/ui/niivue/` host.
 Deploy `index.html`, `index.js`, `dist/index.js`, `volume-config.js`,
 `mesh-loader.js`, `csd-mesh.js`, `csd-overlay.js`, `csd-glyphs.js`,
 `config-channel.js`, `tract-config.js`, `tract-controls.js`,
-`tract-viewer.js`, and the `assets/` folder (`brainlife-logo.svg`,
+`tract-viewer.js`, `wmc.js`, and the `assets/` folder (`brainlife-logo.svg`,
 `dm-sans-latin-wght-normal.woff2`, `DM-Sans-OFL.txt`) together.
 
 The page uses brainlife-lite's look: the DM Sans font (bundled from

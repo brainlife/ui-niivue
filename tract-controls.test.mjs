@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUNDLE_SHADE, bundleColormapName, bundleShadeColormap, bundleShadeValues, groupPalette, scalarChoices, tractOptionsFor, ungroupedGroup } from './tract-controls.js';
+import { BUNDLE_SHADE, bundleColormapName, bundlePalette, bundleShadeColormap, bundleShadeValues, groupPalette, scalarChoices, tractOptionsFor, ungroupedGroup } from './tract-controls.js';
 
 const base = { color: 'global', colormap: 'inferno', calMin: 0.2, calMax: 0.9, radius: 0.1, stride: 2, minLength: 10, visibleGroups: [] };
 
@@ -51,7 +51,7 @@ test('bundle colour without groups falls back to a fixed colour', () => {
 test('bundle colour with groups shades each streamline within its group colour, for visible groups only', () => {
   const o = tractOptionsFor({ ...base, color: 'bundle', visibleGroups: ['B'] }, { groupNames: ['A', 'B'] });
   assert.equal(o.colorBy, `dps:${BUNDLE_SHADE}`);
-  assert.equal(o.colormap, bundleColormapName(2));
+  assert.equal(o.colormap, bundleColormapName(bundlePalette(['A', 'B'])));
   assert.equal(o.calMin, 0); assert.equal(o.calMax, 2);
   assert.equal(o.groupColors, null);
   assert.deepEqual(o.visibleGroups, ['B']);
@@ -68,7 +68,7 @@ test('each streamline gets a stable shade inside its group band', () => {
 });
 
 test('the shade colormap keeps each group colour, from slightly darker to slightly lighter', () => {
-  const names = ['A', 'B', 'C'], palette = groupPalette(names), cmap = bundleShadeColormap(3);
+  const names = ['A', 'B', 'C'], palette = groupPalette(names), cmap = bundleShadeColormap(bundlePalette(names));
   assert.equal(cmap.R.length, 256); assert.deepEqual(cmap.I, Array.from({ length: 256 }, (_, i) => i));
   const at = v => Math.round(v / 3 * 255);
   const rgb = i => [cmap.R[i], cmap.G[i], cmap.B[i]];
@@ -78,6 +78,15 @@ test('the shade colormap keeps each group colour, from slightly darker to slight
     assert.ok(sum(dark) < sum(mid) && sum(mid) < sum(light), `${name} runs dark to light`);
     mid.forEach((c, k) => assert.ok(Math.abs(c - palette[name][k]) <= 24, `${name} middle is its list colour`));
   }
+});
+
+test('bundle colours come from the file when given, otherwise from the palette', () => {
+  const names = ['A', 'B'];
+  assert.deepEqual(bundlePalette(names), names.map(n => groupPalette(names)[n]));
+  assert.deepEqual(bundlePalette(names, { B: [255, 0, 0, 255] }), [groupPalette(names).A, [255, 0, 0, 255]]);
+  assert.notEqual(bundleColormapName(bundlePalette(names)), bundleColormapName(bundlePalette(names, { B: [255, 0, 0, 255] })));
+  const o = tractOptionsFor({ ...base, color: 'bundle', visibleGroups: names }, { groupNames: names, groupColors: { B: [255, 0, 0, 255] } });
+  assert.equal(o.colormap, bundleColormapName(bundlePalette(names, { B: [255, 0, 0, 255] })));
 });
 
 test('the shade scalar is not offered as a colour choice', () => {

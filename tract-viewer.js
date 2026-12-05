@@ -1,5 +1,6 @@
 import { DEFAULT_BUDGET_BYTES, formatSize, planLoad, tractFiles } from "./tract-config.js";
-import { BUNDLE_SHADE, bundleColormapName, bundleShadeColormap, bundleShadeValues, groupPalette, scalarChoices, tractOptionsFor, ungroupedGroup } from "./tract-controls.js";
+import { parseWmcBundle, wmcGroupColor, wmcTrx, withJwt } from "./wmc.js";
+import { BUNDLE_SHADE, bundleColormapName, bundlePalette, bundleShadeColormap, bundleShadeValues, scalarChoices, tractOptionsFor, ungroupedGroup } from "./tract-controls.js";
 
 function ensureBanner() {
   let banner = document.getElementById("tractBanner");
@@ -22,6 +23,46 @@ function bannerLine(key) {
     banner.append(line);
   }
   return line;
+}
+
+// WMC (neuro/wmc): read each bundle JSON, show them as one TRX with a group per
+// bundle in its manifest colour, then add the optional surfaces, translucent.
+export async function startWmcViewer(nv, meshLoader, config) {
+  let jwt = null;
+  try { jwt = localStorage.getItem("jwt"); } catch { /* storage blocked: public data only */ }
+  const entries = Array.isArray(config.tracts) ? config.tracts : config.tracts ? [config.tracts] : [];
+  const bundles = [], failed = [], groupColors = {};
+  const progress = bannerLine("wmc");
+  for (const [i, entry] of entries.entries()) {
+    progress.textContent = `Loading bundles ${i + 1} / ${entries.length}`;
+    const name = entry.name || entry.filename || `bundle ${i + 1}`;
+    try {
+      const response = await fetch(withJwt(entry.url, jwt));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      bundles.push({ name, streamlines: parseWmcBundle(await response.json(), entry.coordinateLayout) });
+      const color = wmcGroupColor(entry.color);
+      if (color) groupColors[name] = color;
+    } catch (error) {
+      console.error(`Unable to load WMC bundle ${name}:`, error);
+      failed.push(name);
+    }
+  }
+  progress.textContent = failed.length ? `Could not load: ${failed.join(", ")}` : "";
+  if (!failed.length) progress.remove();
+  if (bundles.length) {
+    const file = new File([wmcTrx(bundles)], "wmc.trx");
+    await startTractViewer(nv, meshLoader, { datatype: "neuro/track/trx", files: [{ url: file, name: file.name, size: file.size }], groupColors, background: config.background });
+  }
+  const surfaces = Array.isArray(config.surfaces) ? config.surfaces : config.surfaces ? [config.surfaces] : [];
+  for (const surface of surfaces) {
+    if (!surface?.url) continue;
+    const { r = 245, g = 245, b = 245 } = surface.color || {};
+    try {
+      await meshLoader.add({ url: withJwt(surface.url, jwt), name: surface.name || surface.filename, color: [r / 255, g / 255, b / 255, 1], opacity: 0.25 });
+    } catch (error) {
+      console.error("Unable to load surface:", error);
+    }
+  }
 }
 
 export async function startTractViewer(nv, meshLoader, config) {
@@ -56,7 +97,7 @@ export async function startTractViewer(nv, meshLoader, config) {
   const load = async url => {
     const tractOptions = controls.loadOptions();
     const mesh = await meshLoader.add({ url, name: file.name, tractOptions });
-    await controls.register(mesh, { loadedWith: tractOptions });
+    await controls.register(mesh, { loadedWith: tractOptions, groupColors: config.groupColors });
     return mesh;
   };
   const line = bannerLine("budget");
@@ -147,7 +188,7 @@ function setupTractSelector(nv1, meshLoader, meshes, controls) {
         return;
       }
       loaded.set(spec.url, added);
-      await controls.register(added, { ...look, loadedWith: tractOptions });
+      await controls.register(added, { ...look, loadedWith: tractOptions, groupColors: config.groupColors });
     } catch (err) {
       console.error("Error loading tract", spec.name, err);
       if (spec._checkbox) spec._checkbox.checked = false;
@@ -371,7 +412,7 @@ function createTractControls(nv) {
   }
   const opacity = () => Number(byId("fiberOpacity").value);
   const groupNamesOf = mesh => Object.keys(mesh.trx?.groups || {});
-  const optionsFor = mesh => tractOptionsFor(state(), { groupNames: groupNamesOf(mesh), fileColor: registry.get(mesh)?.fileColor });
+  const optionsFor = mesh => tractOptionsFor(state(), { groupNames: groupNamesOf(mesh), fileColor: registry.get(mesh)?.fileColor, groupColors: registry.get(mesh)?.groupColors });
   const allHidden = mesh => groupNamesOf(mesh).length > 0 && state().visibleGroups.length === 0;
 
   async function applyTo(mesh) {
@@ -441,7 +482,8 @@ function createTractControls(nv) {
     const names = groupNamesOf(mesh);
     if (!names.length || groups) return;
     const ui = ensureTractPanel();
-    const palette = groupPalette(names);
+    const colors = bundlePalette(names, registry.get(mesh)?.groupColors);
+    const palette = Object.fromEntries(names.map((name, i) => [name, colors[i]]));
     ui.panel.style.display = "block";
     const heading = ui.panel.querySelector("h4");
     if (heading) heading.textContent = "Groups";
@@ -481,7 +523,7 @@ function createTractControls(nv) {
     return tractOptionsFor(state(), { fileColor });
   }
 
-  async function register(mesh, { fileColor, defaultColor, loadedWith } = {}) {
+  async function register(mesh, { fileColor, defaultColor, loadedWith, groupColors } = {}) {
     // NiiVue's group mask drops streamlines in no group; give them a group of their own.
     const extra = mesh.trx && ungroupedGroup(mesh.trx.groups, mesh.trx.offsets.length - 1);
     if (extra) mesh.trx.groups[extra.name] = extra.ids;
@@ -489,9 +531,10 @@ function createTractControls(nv) {
     const names = groupNamesOf(mesh);
     if (names.length) {
       mesh.trx.dps[BUNDLE_SHADE] = bundleShadeValues(mesh.trx.groups, names, mesh.trx.offsets.length - 1);
-      if (!nv.colormaps.includes(bundleColormapName(names.length))) nv.addColormap(bundleColormapName(names.length), bundleShadeColormap(names.length));
+      const colors = bundlePalette(names, groupColors);
+      if (!nv.colormaps.includes(bundleColormapName(colors))) nv.addColormap(bundleColormapName(colors), bundleShadeColormap(colors));
     }
-    registry.set(mesh, { fileColor });
+    registry.set(mesh, { fileColor, groupColors });
     refreshChoices();
     const hasGroups = groupNamesOf(mesh).length > 0;
     useDefaultColor(defaultColor || (hasGroups ? "bundle" : "global"));

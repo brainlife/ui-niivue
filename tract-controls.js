@@ -15,7 +15,18 @@ export function groupPalette(names) {
 // with one band per group runs from a slightly darker to a slightly lighter version
 // of that group's palette colour (256 entries shared by all groups).
 export const BUNDLE_SHADE = 'bundle shade';
-export const bundleColormapName = count => `Bundles${count}`;
+// One colour per group: the file's own (e.g. a WMC manifest) where given, else the palette.
+export function bundlePalette(groupNames, groupColors = {}) {
+  const palette = groupPalette(groupNames);
+  return groupNames.map(name => groupColors?.[name] ?? palette[name]);
+}
+
+// Named after its colours, so files with different colours never share a colormap.
+export function bundleColormapName(colors) {
+  let hash = 2166136261;
+  for (const value of colors.flat()) hash = Math.imul(hash ^ value, 16777619) >>> 0;
+  return `Bundles${colors.length}x${hash.toString(36)}`;
+}
 
 export function bundleShadeValues(groups, groupNames, count) {
   const values = new Float32Array(count);
@@ -29,8 +40,8 @@ export function bundleShadeValues(groups, groupNames, count) {
   return values;
 }
 
-export function bundleShadeColormap(count) {
-  const palette = Object.values(groupPalette(Array.from({ length: count }, (_, g) => g)));
+export function bundleShadeColormap(palette) {
+  const count = palette.length;
   const R = [], G = [], B = [], I = [];
   for (let i = 0; i < 256; i++) {
     const v = i / 255 * count, g = Math.min(count - 1, Math.floor(v)), shade = 0.6 + 0.8 * (v - g);
@@ -48,7 +59,7 @@ export function scalarChoices(trx) {
 }
 
 // state: { color, colormap, calMin, calMax, radius, stride, minLength, visibleGroups }
-export function tractOptionsFor(state, { groupNames = [], fileColor } = {}) {
+export function tractOptionsFor(state, { groupNames = [], fileColor, groupColors } = {}) {
   const hasGroups = groupNames.length > 0;
   const visible = state.visibleGroups || [];
   // With every group ticked no mask is needed (a mask would only ever drop streamlines).
@@ -63,7 +74,7 @@ export function tractOptionsFor(state, { groupNames = [], fileColor } = {}) {
   else if (color === 'global') options.colorBy = 'global';
   else if (color === 'fixed') { options.colorBy = 'fixed'; options.fixedColor = fileColor ?? [255, 255, 255, 255]; }
   else if (color === 'bundle') {
-    if (hasGroups) Object.assign(options, { colorBy: `dps:${BUNDLE_SHADE}`, colormap: bundleColormapName(groupNames.length), calMin: 0, calMax: groupNames.length });
+    if (hasGroups) Object.assign(options, { colorBy: `dps:${BUNDLE_SHADE}`, colormap: bundleColormapName(bundlePalette(groupNames, groupColors)), calMin: 0, calMax: groupNames.length });
     else { options.colorBy = 'fixed'; options.fixedColor = fileColor ?? [255, 255, 255, 255]; }
   } else {
     Object.assign(options, { colorBy: color, colormap: state.colormap });
