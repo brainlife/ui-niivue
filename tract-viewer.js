@@ -1,5 +1,5 @@
 import { DEFAULT_BUDGET_BYTES, formatSize, planLoad, tractFiles } from "./tract-config.js";
-import { groupPalette, scalarChoices, tractOptionsFor, ungroupedGroup } from "./tract-controls.js";
+import { BUNDLE_SHADE, bundleColormapName, bundleShadeColormap, bundleShadeValues, groupPalette, scalarChoices, tractOptionsFor, ungroupedGroup } from "./tract-controls.js";
 
 function ensureBanner() {
   let banner = document.getElementById("tractBanner");
@@ -473,6 +473,12 @@ function createTractControls(nv) {
     // NiiVue's group mask drops streamlines in no group; give them a group of their own.
     const extra = mesh.trx && ungroupedGroup(mesh.trx.groups, mesh.trx.offsets.length - 1);
     if (extra) mesh.trx.groups[extra.name] = extra.ids;
+    // Bundle colour shades each streamline within its group's colour (tract-controls.js).
+    const names = groupNamesOf(mesh);
+    if (names.length) {
+      mesh.trx.dps[BUNDLE_SHADE] = bundleShadeValues(mesh.trx.groups, names, mesh.trx.offsets.length - 1);
+      if (!nv.colormaps.includes(bundleColormapName(names.length))) nv.addColormap(bundleColormapName(names.length), bundleShadeColormap(names.length));
+    }
     registry.set(mesh, { fileColor });
     refreshChoices();
     const hasGroups = groupNamesOf(mesh).length > 0;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupPalette, scalarChoices, tractOptionsFor, ungroupedGroup } from './tract-controls.js';
+import { BUNDLE_SHADE, bundleColormapName, bundleShadeColormap, bundleShadeValues, groupPalette, scalarChoices, tractOptionsFor, ungroupedGroup } from './tract-controls.js';
 
 const base = { color: 'global', colormap: 'inferno', calMin: 0.2, calMax: 0.9, radius: 0.1, stride: 2, minLength: 10, visibleGroups: [] };
 
@@ -48,11 +48,40 @@ test('bundle colour without groups falls back to a fixed colour', () => {
   assert.deepEqual(tractOptionsFor({ ...base, color: 'bundle' }, { groupNames: [] }).fixedColor, [255, 255, 255, 255]);
 });
 
-test('bundle colour with groups colours only visible groups', () => {
+test('bundle colour with groups shades each streamline within its group colour, for visible groups only', () => {
   const o = tractOptionsFor({ ...base, color: 'bundle', visibleGroups: ['B'] }, { groupNames: ['A', 'B'] });
-  assert.deepEqual(Object.keys(o.groupColors), ['B']);
-  assert.deepEqual(o.groupColors.B, groupPalette(['A', 'B']).B);
+  assert.equal(o.colorBy, `dps:${BUNDLE_SHADE}`);
+  assert.equal(o.colormap, bundleColormapName(2));
+  assert.equal(o.calMin, 0); assert.equal(o.calMax, 2);
+  assert.equal(o.groupColors, null);
   assert.deepEqual(o.visibleGroups, ['B']);
+});
+
+test('each streamline gets a stable shade inside its group band', () => {
+  const groups = { A: Uint32Array.from([0, 1, 2, 3]), B: Uint32Array.from([4, 5]) };
+  const v = bundleShadeValues(groups, ['A', 'B'], 6);
+  assert.equal(v.length, 6);
+  for (const i of [0, 1, 2, 3]) assert.ok(v[i] >= 0.15 && v[i] <= 0.85, `A ${v[i]}`);
+  for (const i of [4, 5]) assert.ok(v[i] >= 1.15 && v[i] <= 1.85, `B ${v[i]}`);
+  assert.ok(new Set(Array.from(v.slice(0, 4))).size > 1, 'streamlines in a group differ');
+  assert.deepEqual(Array.from(bundleShadeValues(groups, ['A', 'B'], 6)), Array.from(v), 'same shades every time');
+});
+
+test('the shade colormap keeps each group colour, from slightly darker to slightly lighter', () => {
+  const names = ['A', 'B', 'C'], palette = groupPalette(names), cmap = bundleShadeColormap(3);
+  assert.equal(cmap.R.length, 256); assert.deepEqual(cmap.I, Array.from({ length: 256 }, (_, i) => i));
+  const at = v => Math.round(v / 3 * 255);
+  const rgb = i => [cmap.R[i], cmap.G[i], cmap.B[i]];
+  const sum = c => c[0] + c[1] + c[2];
+  for (const [g, name] of names.entries()) {
+    const dark = rgb(at(g + 0.15)), mid = rgb(at(g + 0.5)), light = rgb(at(g + 0.85));
+    assert.ok(sum(dark) < sum(mid) && sum(mid) < sum(light), `${name} runs dark to light`);
+    mid.forEach((c, k) => assert.ok(Math.abs(c - palette[name][k]) <= 24, `${name} middle is its list colour`));
+  }
+});
+
+test('the shade scalar is not offered as a colour choice', () => {
+  assert.deepEqual(scalarChoices({ dps: { [BUNDLE_SHADE]: new Float32Array(1), FA: new Float32Array(1) } }).map(c => c.value), ['dps:FA']);
 });
 
 test('non-bundle colouring leaves group colours unset but keeps group visibility', () => {
@@ -65,10 +94,10 @@ test('fixed colour uses the file colour', () => {
   assert.equal(o.colorBy, 'fixed'); assert.deepEqual(o.fixedColor, [9, 9, 9, 255]);
 });
 
-test('every group ticked sends no visibility mask, and bundle colour still colours every group', () => {
+test('every group ticked sends no visibility mask, and bundle colour still shades every group', () => {
   const o = tractOptionsFor({ ...base, color: 'bundle', visibleGroups: ['A', 'B'] }, { groupNames: ['A', 'B'] });
   assert.equal(o.visibleGroups, null);
-  assert.deepEqual(Object.keys(o.groupColors), ['A', 'B']);
+  assert.equal(o.colorBy, `dps:${BUNDLE_SHADE}`);
   assert.equal(tractOptionsFor({ ...base, visibleGroups: ['B', 'A'] }, { groupNames: ['A', 'B'] }).visibleGroups, null);
 });
 

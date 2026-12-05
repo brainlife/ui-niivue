@@ -10,10 +10,40 @@ export function groupPalette(names) {
   return out;
 }
 
+// Bundle colour shades each streamline within its group's colour: a per-streamline
+// scalar holds the group index plus a stable offset in [0.15, 0.85], and a colormap
+// with one band per group runs from a slightly darker to a slightly lighter version
+// of that group's palette colour (256 entries shared by all groups).
+export const BUNDLE_SHADE = 'bundle shade';
+export const bundleColormapName = count => `Bundles${count}`;
+
+export function bundleShadeValues(groups, groupNames, count) {
+  const values = new Float32Array(count);
+  groupNames.forEach((name, g) => {
+    for (const id of groups[name] || []) {
+      if (id >= count || values[id]) continue; // a streamline in several groups takes the first
+      const hash = Math.imul(id + 1, 2654435761) >>> 0;
+      values[id] = g + 0.15 + 0.7 * (hash / 4294967296);
+    }
+  });
+  return values;
+}
+
+export function bundleShadeColormap(count) {
+  const palette = Object.values(groupPalette(Array.from({ length: count }, (_, g) => g)));
+  const R = [], G = [], B = [], I = [];
+  for (let i = 0; i < 256; i++) {
+    const v = i / 255 * count, g = Math.min(count - 1, Math.floor(v)), shade = 0.6 + 0.8 * (v - g);
+    const [r, gr, b] = palette[g].map(c => Math.min(255, Math.round(c * shade)));
+    R.push(r); G.push(gr); B.push(b); I.push(i);
+  }
+  return { R, G, B, I };
+}
+
 export function scalarChoices(trx) {
   return [
     ...Object.keys(trx?.dpv || {}).map(n => ({ value: `dpv:${n}`, label: `${n} (per point)` })),
-    ...Object.keys(trx?.dps || {}).map(n => ({ value: `dps:${n}`, label: `${n} (per streamline)` })),
+    ...Object.keys(trx?.dps || {}).filter(n => n !== BUNDLE_SHADE).map(n => ({ value: `dps:${n}`, label: `${n} (per streamline)` })),
   ];
 }
 
@@ -33,10 +63,8 @@ export function tractOptionsFor(state, { groupNames = [], fileColor } = {}) {
   else if (color === 'global') options.colorBy = 'global';
   else if (color === 'fixed') { options.colorBy = 'fixed'; options.fixedColor = fileColor ?? [255, 255, 255, 255]; }
   else if (color === 'bundle') {
-    if (hasGroups) {
-      const palette = groupPalette(groupNames);
-      options.groupColors = Object.fromEntries(visible.filter(n => n in palette).map(n => [n, palette[n]]));
-    } else { options.colorBy = 'fixed'; options.fixedColor = fileColor ?? [255, 255, 255, 255]; }
+    if (hasGroups) Object.assign(options, { colorBy: `dps:${BUNDLE_SHADE}`, colormap: bundleColormapName(groupNames.length), calMin: 0, calMax: groupNames.length });
+    else { options.colorBy = 'fixed'; options.fixedColor = fileColor ?? [255, 255, 255, 255]; }
   } else {
     Object.assign(options, { colorBy: color, colormap: state.colormap });
     // An empty box sends no key: NiiVue auto-ranges only when the range is 0 or absent.

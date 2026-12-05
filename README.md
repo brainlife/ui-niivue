@@ -120,7 +120,8 @@ The header groups the controls in three boxes.
   the view as `tracts.png`.
 - **Tracts**:
   - **Colour**: global direction, local direction, bundle colour (each TRX
-    group, or each file, in its own colour), fixed colour, or any per-point or
+    group, or each file, in its own colour; within a TRX group each streamline
+    gets a slightly lighter or darker shade of the group colour), fixed colour, or any per-point or
     per-streamline scalar stored in the TRX file. For scalars, **Colormap** and
     **Min**/**Max** set the mapping; the range is filled from the data.
   - **Thickness** (mm, default 0.5) is the tube radius; tubes have 7 sides so

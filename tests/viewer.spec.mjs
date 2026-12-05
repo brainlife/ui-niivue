@@ -177,7 +177,7 @@ const options = page => page.evaluate(() => window.testViewer.meshes[0].tractOpt
 test('TRX group list filters streamlines by group', async ({ page }) => {
   const errors = await openViewer(page, trxConfig('tracts.trx'));
   await expect(page.locator('#tractPanel .tract-row')).toHaveText([/AF_L/, /CST_R/]);
-  expect((await options(page)).groupColors).not.toBeNull();
+  expect((await options(page)).colorBy).toBe('dps:bundle shade');
   await page.locator('.tract-row').filter({ hasText: 'CST_R' }).locator('input').uncheck();
   await expect.poll(async () => (await options(page)).visibleGroups).toEqual(['AF_L']);
   await page.click('#tractClearAll');
@@ -197,7 +197,7 @@ test('streamlines in no TRX group get their own row and are shown', async ({ pag
   const errors = await openViewer(page, trxConfig('partial.trx'));
   await expect(page.locator('#tractPanel .tract-row')).toHaveText([/AF_L\s*1/, /CST_R\s*1/, /Other streamlines\s*1/]);
   await expect.poll(async () => (await options(page)).visibleGroups).toBeNull();
-  expect(Object.keys((await options(page)).groupColors)).toEqual(['AF_L', 'CST_R', 'Other streamlines']);
+  expect(await page.evaluate(() => Array.from(window.testViewer.meshes[0].trx.dps['bundle shade']).map(Math.floor))).toEqual([0, 1, 2]);
   await expect.poll(() => drawnPoints(page)).toBe(ALL_POINTS);
   await page.click('#tractClearAll');
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes[0].visible)).toBe(false);
@@ -215,10 +215,28 @@ test('streamlines in no TRX group get their own row and are shown', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('bundle colour gives streamlines of one group related but different shades', async ({ page }) => {
+  const errors = await openViewer(page, trxConfig('tracts.trx'));
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  await expect.poll(async () => (await options(page))?.colorBy).toBe('dps:bundle shade');
+  const result = await page.evaluate(() => {
+    const nv = window.testViewer, m = nv.meshes[0], sides = m.tractOptions.fiberSides;
+    const rgb = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255];
+    // Streamlines 0 and 1 are AF_L (3 points each), 2 is CST_R; each point is a ring of `sides` vertices.
+    return { colormap: nv.colormaps.includes(m.tractOptions.colormap), a: rgb(m.colors[0]), b: rgb(m.colors[3 * sides]), c: rgb(m.colors[6 * sides]) };
+  });
+  expect(result.colormap).toBe(true);
+  const diff = (x, y) => x.reduce((sum, v, i) => sum + Math.abs(v - y[i]), 0);
+  const hue = ([r, g, b]) => { const s = r + g + b; return [r / s, g / s, b / s]; };
+  expect(diff(result.a, result.b)).toBeGreaterThan(6);                        // two AF_L streamlines differ
+  expect(diff(hue(result.a), hue(result.b)) * 255).toBeLessThan(diff(hue(result.a), hue(result.c)) * 255); // but stay closer in hue than CST_R
+  expect(errors).toEqual([]);
+});
+
 test('opacity changes the mesh without rebuilding the tracts', async ({ page }) => {
   const errors = await openViewer(page, trxConfig('tracts.trx'));
   await expect(page.locator('#tractPanel .tract-row')).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes[0].tractOptions.groupColors)).not.toBeNull();
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes[0].tractOptions.colorBy)).toBe('dps:bundle shade');
   await page.waitForTimeout(200);
   await page.evaluate(() => {
     window.tractCalls.set = 0;
@@ -235,7 +253,7 @@ test('opacity changes the mesh without rebuilding the tracts', async ({ page }) 
 test('rapid control changes run one pass at a time and end in the latest state', async ({ page }) => {
   const errors = await openViewer(page, trxConfig('tracts.trx'));
   await expect(page.locator('#tractPanel .tract-row')).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes[0].tractOptions.groupColors)).not.toBeNull();
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes[0].tractOptions.colorBy)).toBe('dps:bundle shade');
   await page.waitForTimeout(200);
   await page.evaluate(() => {
     const nv = window.testViewer, inner = nv.setTractOptions;
