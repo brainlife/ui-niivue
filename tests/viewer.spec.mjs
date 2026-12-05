@@ -408,41 +408,35 @@ test('a background volume loads before the tracts', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('the clip plane follows its slider and can be switched off', async ({ page }) => {
-  const errors = await openViewer(page, trxConfig('tracts.trx'));
-  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
-  await page.locator('#clipDepth').fill('0.4');
-  await page.check('#clipCheck');
-  await expect.poll(() => page.evaluate(() => window.testViewer.getClipPlaneDepthAziElev()[0])).toBeCloseTo(0.4, 5);
-  await page.locator('#clipDepth').fill('-0.3');
-  await expect.poll(() => page.evaluate(() => window.testViewer.getClipPlaneDepthAziElev()[0])).toBeCloseTo(-0.3, 5);
-  await page.uncheck('#clipCheck');
-  await expect.poll(() => page.evaluate(() => window.testViewer.getClipPlaneDepthAziElev()[0])).toBe(2);
-  expect(errors).toEqual([]);
-});
-
-test('with a background, the 3D view opens cut away to show the tracts inside', async ({ page }) => {
+test('with a background, the 3D view opens cut away and X, Y and Z move the cut', async ({ page }) => {
   const errors = await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/fixture/mask.nii', name: 'mask.nii' } });
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  await expect(page.locator('#clipControls')).toBeVisible();
   await expect(page.locator('#clipCheck')).toBeChecked();
-  const planes = () => page.evaluate(() => { const nv = window.testViewer; return [nv.isClipPlaneCutaway, nv.getClipPlaneDepthAziElev(0), nv.getClipPlaneDepthAziElev(1), nv.clipPlaneColor[3]]; });
-  expect(await planes()).toEqual([true, [0, 90, 0], [0, 0, -90], 0]);
-  await page.locator('#clipDepth').fill('0.4');
-  await expect.poll(async () => (await planes())[1][0]).toBeCloseTo(0.4, 5);
+  const planes = () => page.evaluate(() => { const nv = window.testViewer; return [nv.isClipPlaneCutaway, [0, 1, 2].map(i => nv.getClipPlaneDepthAziElev(i)), nv.clipPlaneColor[3]]; });
+  // The cut removes what lies left of X, behind Y and above Z; Y starts fully forward so the cut runs front to back.
+  expect(await planes()).toEqual([true, [[0, 90, 0], [0, 0, -90], [1, 180, 0]], 0]);
+  await page.locator('#clipX').fill('0.4');
+  await page.locator('#clipY').fill('-0.2');
+  await page.locator('#clipZ').fill('0.3');
+  await expect.poll(async () => (await planes())[1].map(plane => Number(plane[0].toFixed(5)))).toEqual([0.4, -0.3, -0.2]);
   await page.uncheck('#clipCheck');
   await expect.poll(async () => (await planes())[0]).toBe(false);
-  expect((await planes())[1][0]).toBe(2);
+  expect((await planes())[1][0][0]).toBe(2);
+  await page.check('#clipCheck');
+  await expect.poll(async () => (await planes())[1].map(plane => Number(plane[0].toFixed(5)))).toEqual([0.4, -0.3, -0.2]);
   expect(errors).toEqual([]);
 });
 
-test('without a background, or when it fails to load, the clip starts off', async ({ page }) => {
+test('without a background, or when it fails to load, there is no clip to show', async ({ page }) => {
   await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/missing/bg.nii', name: 'missing.nii' } });
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
-  await expect(page.locator('#clipCheck')).not.toBeChecked();
+  await expect(page.locator('#clipControls')).toBeHidden();
   expect(await page.evaluate(() => window.testViewer.isClipPlaneCutaway)).toBe(false);
   await openViewer(page, trxConfig('tracts.trx'));
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
-  await expect(page.locator('#clipCheck')).not.toBeChecked();
+  await expect(page.locator('#screenshotBtn')).toBeVisible();
+  await expect(page.locator('#clipControls')).toBeHidden();
   expect(await page.evaluate(() => window.testViewer.isClipPlaneCutaway)).toBe(false);
 });
 

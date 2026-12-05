@@ -294,28 +294,26 @@ function injectTractStyles() {
   document.head.appendChild(style);
 }
 
-// Clip plane and screenshot. A depth of 2 lies outside the volume, which disables the plane.
-// With a background volume, Clip is a cutaway instead: it removes the upper quarter of the
-// hemisphere facing the default camera so the 3D view shows the tracts inside the brain,
-// and the slider moves the side of the cut. openUp() switches that on once the volume loads.
+// Clip and screenshot. Clip planes cut the background volume, not the tracts, so Clip is
+// shown only once a background loads (openUp). It is a cutaway: it removes what lies left of
+// X, behind Y and above Z, so the 3D view shows the tracts inside the brain. Y starts fully
+// forward, so by default the cut runs front to back over the upper quarter facing the camera.
+// A depth of 2 lies outside the volume, which disables a plane.
 function setupViewControls(nv) {
-  const clipCheck = document.getElementById("clipCheck");
-  const clipDepth = document.getElementById("clipDepth");
-  const screenshot = document.getElementById("screenshotBtn");
-  document.getElementById("tractViewControls").hidden = false;
-  let cutaway = false;
+  const clipCheck = byId("clipCheck");
+  const [clipX, clipY, clipZ] = ["clipX", "clipY", "clipZ"].map(byId);
+  byId("tractViewControls").hidden = false;
   const applyClip = () => {
-    nv.isClipPlaneCutaway = cutaway && clipCheck.checked;
-    if (!clipCheck.checked) nv.setClipPlanes([[2, 0, 0]]);
-    else if (cutaway) nv.setClipPlanes([[Number(clipDepth.value), 90, 0], [0, 0, -90]]);
-    else nv.setClipPlaneDepthAziElev(Number(clipDepth.value), 270, 0);
+    nv.isClipPlaneCutaway = clipCheck.checked;
+    if (!clipCheck.checked) return nv.setClipPlanes([[2, 0, 0]]);
+    nv.setClipPlanes([[Number(clipX.value), 90, 0], [0 - Number(clipZ.value), 0, -90], [Number(clipY.value), 180, 0]]);
   };
+  for (const slider of [clipX, clipY, clipZ]) slider.addEventListener("input", applyClip);
   clipCheck.addEventListener("change", applyClip);
-  clipDepth.addEventListener("input", applyClip);
-  screenshot.addEventListener("click", () => nv.saveBitmap("tracts.png"));
+  byId("screenshotBtn").addEventListener("click", () => nv.saveBitmap("tracts.png"));
   return {
     openUp() {
-      cutaway = true;
+      byId("clipControls").hidden = false;
       nv.clipPlaneColor = [0, 0, 0, 0];
       clipCheck.checked = true;
       applyClip();
