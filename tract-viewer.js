@@ -25,16 +25,36 @@ function bannerLine(key) {
   return line;
 }
 
+// A card over the canvas while tracts load. NiiVue's own "No image loaded" is
+// cleared meanwhile, so an empty canvas does not read as an error.
+let placeholderText = null;
+function showLoading(nv, text, done, total) {
+  if (placeholderText === null) { placeholderText = nv.placeholderText ?? ""; nv.placeholderText = ""; }
+  document.getElementById("loadingText").textContent = text;
+  const progress = document.getElementById("loadingProgress");
+  progress.hidden = total == null;
+  if (total != null) { progress.max = total; progress.value = done; }
+  document.getElementById("loadingOverlay").hidden = false;
+}
+function hideLoading(nv) {
+  document.getElementById("loadingOverlay").hidden = true;
+  if (placeholderText !== null) { nv.placeholderText = placeholderText; placeholderText = null; }
+}
+
 // WMC (neuro/wmc): read each bundle JSON, show them as one TRX with a group per
 // bundle in its manifest colour, then add the optional surfaces, translucent.
 export async function startWmcViewer(nv, meshLoader, config) {
+  try { await loadWmc(nv, meshLoader, config); }
+  finally { hideLoading(nv); }
+}
+
+async function loadWmc(nv, meshLoader, config) {
   let jwt = null;
   try { jwt = localStorage.getItem("jwt"); } catch { /* storage blocked: public data only */ }
   const entries = Array.isArray(config.tracts) ? config.tracts : config.tracts ? [config.tracts] : [];
   const bundles = [], failed = [], groupColors = {};
-  const progress = bannerLine("wmc");
   for (const [i, entry] of entries.entries()) {
-    progress.textContent = `Loading bundles ${i + 1} / ${entries.length}`;
+    showLoading(nv, `Loading bundles: ${i + 1} of ${entries.length}`, i, entries.length);
     const name = entry.name || entry.filename || `bundle ${i + 1}`;
     try {
       const response = await fetch(withJwt(entry.url, jwt));
@@ -47,15 +67,15 @@ export async function startWmcViewer(nv, meshLoader, config) {
       failed.push(name);
     }
   }
-  progress.textContent = failed.length ? `Could not load: ${failed.join(", ")}` : "";
-  if (!failed.length) progress.remove();
+  if (failed.length) bannerLine("wmc").textContent = `Could not load: ${failed.join(", ")}`;
   if (bundles.length) {
     const file = new File([wmcTrx(bundles)], "wmc.trx");
-    await startTractViewer(nv, meshLoader, { datatype: "neuro/track/trx", files: [{ url: file, name: file.name, size: file.size }], groupColors, background: config.background });
+    await startTractViewer(nv, meshLoader, { datatype: "neuro/track/trx", files: [{ url: file, name: file.name, size: file.size }], groupColors, background: config.background, loadingText: "Drawing bundles" });
   }
   const surfaces = Array.isArray(config.surfaces) ? config.surfaces : config.surfaces ? [config.surfaces] : [];
   for (const surface of surfaces) {
     if (!surface?.url) continue;
+    showLoading(nv, "Loading brain surface");
     const { r = 245, g = 245, b = 245 } = surface.color || {};
     try {
       await meshLoader.add({ url: withJwt(surface.url, jwt), name: surface.name || surface.filename, color: [r / 255, g / 255, b / 255, 1], opacity: 0.25 });
@@ -66,9 +86,15 @@ export async function startWmcViewer(nv, meshLoader, config) {
 }
 
 export async function startTractViewer(nv, meshLoader, config) {
+  showLoading(nv, config.loadingText || "Loading tracts");
+  try { await loadTracts(nv, meshLoader, config); }
+  finally { hideLoading(nv); }
+}
+
+async function loadTracts(nv, meshLoader, config) {
   const files = tractFiles(config);
   if (config.datatype === "neuro/track/zarr-vectors") {
-    ensureBanner().textContent = "Zarr Vectors support is coming";
+    bannerLine("zarr").textContent = "Zarr Vectors support is coming";
     return;
   }
   const viewControls = setupViewControls(nv);
@@ -102,10 +128,12 @@ export async function startTractViewer(nv, meshLoader, config) {
   };
   const line = bannerLine("budget");
   if (plan === "ask") {
+    hideLoading(nv);
     if (!confirm(`${file.name} is ${formatSize(file.size)}, over the ${formatSize(budget)} limit. Load it anyway?`)) {
       line.textContent = `Not loaded: ${formatSize(file.size)} is over the ${formatSize(budget)} limit`;
       return;
     }
+    showLoading(nv, config.loadingText || "Loading tracts");
   }
   if (plan !== "preview") {
     await load(file.url);
@@ -476,6 +504,11 @@ function createTractControls(nv) {
       select.add(new Option(choice.label, choice.value));
     }
     select.value = [...select.options].some(o => o.value === wanted) ? wanted : "global";
+    showScalarControls();
+  }
+  // Colormap, Min and Max apply only when colouring by a per-point or per-streamline value.
+  function showScalarControls() {
+    byId("scalarControls").hidden = !/^dp[vs]:/.test(byId("fiberColor").value);
   }
 
   function buildGroupList(mesh) {
@@ -515,6 +548,7 @@ function createTractControls(nv) {
 
   function useDefaultColor(defaultColor) {
     if (!touched && defaultColor) byId("fiberColor").value = defaultColor;
+    showScalarControls();
   }
   // Tract options for addMesh, so a file is built once with the current controls.
   // Groups are unknown until the file is read; register() rebuilds if they matter.
@@ -549,7 +583,7 @@ function createTractControls(nv) {
   }
   function unregister(mesh) { registry.delete(mesh); dirty.delete(mesh); }
 
-  byId("fiberColor").addEventListener("change", () => { touched = true; prefillRange(); apply(); });
+  byId("fiberColor").addEventListener("change", () => { touched = true; showScalarControls(); prefillRange(); apply(); });
   for (const id of ["fiberRadius", "fiberDecimation", "fiberMinLength", "fiberColormap", "fiberCalMin", "fiberCalMax"])
     byId(id).addEventListener("change", apply);
   byId("fiberOpacity").addEventListener("input", applyOpacity);

@@ -59,6 +59,8 @@
       background: #fff;
     }
     header fieldset[hidden] { display: none; }
+    #scalarControls { display: contents; }
+    #scalarControls[hidden] { display: none; }
     /* Short groups first, so View and 3D brain share a row and Tracts takes the next. */
     #clipControls { order: 1; }
     #tractControls { order: 2; }
@@ -130,9 +132,44 @@
       background: var(--primary-tint);
       color: var(--text);
     }
-    #tractBanner:empty { display: none; }
+    /* Hidden until one of its lines has text. */
+    #tractBanner:not(:has(> :not(:empty))) { display: none; }
     #tractBanner button { height: 24px; padding: 0 10px; margin-left: 2px; background: #fff; }
     body > [role="alert"] { background: rgba(208, 73, 79, 0.12); color: var(--error); }
+    /* Loading card over the canvas while tracts are fetched and built. */
+    #loadingOverlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    #loadingOverlay[hidden] { display: none; }
+    .loading-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      min-width: 220px;
+      padding: 18px 24px;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      font-size: 15px;
+      font-weight: 500;
+    }
+    .loading-spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid var(--primary-tint-hover);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loadingProgress { width: 100%; accent-color: var(--primary); }
+    #loadingProgress[hidden] { display: none; }
     /* Tract groups panel (shown for tractograms with groups or bundles). */
     #tractPanel {
       display: none;
@@ -259,18 +296,21 @@
         <option value="bundle">Bundle colour</option>
         <option value="fixed">Fixed colour</option>
       </select>
-      <label for="fiberColormap">Colormap</label>
-      <select id="fiberColormap">
-        <option value="actc">ACTC</option>
-        <option value="inferno" selected>Inferno</option>
-        <option value="plasma">Plasma</option>
-        <option value="warm">Warm</option>
-        <option value="winter">Winter</option>
-      </select>
-      <label for="fiberCalMin">Min</label>
-      <input type="number" step="any" id="fiberCalMin" style="width:5.5em" />
-      <label for="fiberCalMax">Max</label>
-      <input type="number" step="any" id="fiberCalMax" style="width:5.5em" />
+      <!-- Only colouring by a per-point or per-streamline value uses a colormap and range. -->
+      <span id="scalarControls" hidden>
+        <label for="fiberColormap">Colormap</label>
+        <select id="fiberColormap">
+          <option value="actc">ACTC</option>
+          <option value="inferno" selected>Inferno</option>
+          <option value="plasma">Plasma</option>
+          <option value="warm">Warm</option>
+          <option value="winter">Winter</option>
+        </select>
+        <label for="fiberCalMin">Min</label>
+        <input type="number" step="any" id="fiberCalMin" style="width:5.5em" />
+        <label for="fiberCalMax">Max</label>
+        <input type="number" step="any" id="fiberCalMax" style="width:5.5em" />
+      </span>
       <label for="fiberRadius">Thickness (mm)</label>
       <input type="number" min="0.05" max="2" step="0.05" value="0.5" id="fiberRadius" style="width:4.5em" title="Tube radius in mm" />
       <label for="fiberDecimation" title="Show every Nth streamline">Stride</label>
@@ -304,6 +344,13 @@
       <div id="tractList"></div>
     </aside>
     <canvas id="gl1"></canvas>
+    <div id="loadingOverlay" role="status" aria-live="polite" hidden>
+      <div class="loading-card">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div id="loadingText">Loading</div>
+        <progress id="loadingProgress" hidden></progress>
+      </div>
+    </div>
     <div id="brainlifeBadge">
       <a href="https://brainlife.io" target="_blank" rel="noopener" title="brainlife.io">
         <img src="assets/brainlife-logo.svg" alt="" width="21" height="16" /><span class="brand">brainlife.io</span>
