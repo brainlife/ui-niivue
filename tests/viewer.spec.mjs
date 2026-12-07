@@ -683,5 +683,6 @@ test('a loading card covers the canvas while WMC bundles load, in place of "No i
   await expect(page.locator('#loadingOverlay')).toBeHidden();
   await expect(page.locator('#tractPanel .tract-row')).toHaveCount(2);
   expect(await page.evaluate(() => window.testViewer.placeholderText)).not.toBe('');
+  await expect(page.locator('#tractBanner')).toBeHidden();
   expect(errors).toEqual([]);
 });

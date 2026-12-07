@@ -94,7 +94,7 @@ export async function startTractViewer(nv, meshLoader, config) {
 async function loadTracts(nv, meshLoader, config) {
   const files = tractFiles(config);
   if (config.datatype === "neuro/track/zarr-vectors") {
-    ensureBanner().textContent = "Zarr Vectors support is coming";
+    bannerLine("zarr").textContent = "Zarr Vectors support is coming";
     return;
   }
   const viewControls = setupViewControls(nv);
