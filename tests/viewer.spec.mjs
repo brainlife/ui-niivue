@@ -521,6 +521,7 @@ test('controls are grouped as View, Tracts and 3D brain; tract groups only show 
   await openViewer(page, { ...trxConfig('tracts.trx'), background: { url: '/fixture/mask.nii', name: 'mask.nii' } });
   await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
   await expect(page.locator('header fieldset:visible legend')).toHaveText(['View', 'Tracts', '3D brain']);
+  await page.selectOption('#fiberColor', 'dpv:FA');
   for (const [group, ids] of Object.entries({ View: ['sliceType', 'layoutSelect', 'equalCheck', 'screenshotBtn'],
     Tracts: ['fiberColor', 'fiberColormap', 'fiberCalMin', 'fiberCalMax', 'fiberRadius', 'fiberDecimation', 'fiberMinLength', 'fiberOpacity'],
     '3D brain': ['clipCheck', 'clipX', 'clipY', 'clipZ'] }))
@@ -645,5 +646,42 @@ test('a brainlife badge links out, the Shaders footer is gone, and the chrome us
   expect(new Set(fonts).size).toBe(1);
   expect(fonts[0]).toContain('DM Sans');
   expect(await page.evaluate(() => document.fonts.load('12px "DM Sans Variable"').then(faces => faces.length))).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('colormap, min and max show only when colouring by a value from the file', async ({ page }) => {
+  await openViewer(page, trxConfig('tracts.trx'));
+  await expect.poll(() => page.evaluate(() => window.testViewer?.meshes.length)).toBe(1);
+  await expect(page.locator('#fiberColor')).toHaveValue('bundle');
+  for (const id of ['fiberColormap', 'fiberCalMin', 'fiberCalMax']) await expect(page.locator('#' + id)).toBeHidden();
+  await page.selectOption('#fiberColor', 'dpv:FA');
+  for (const id of ['fiberColormap', 'fiberCalMin', 'fiberCalMax']) await expect(page.locator('#' + id)).toBeVisible();
+  await page.selectOption('#fiberColormap', 'winter');
+  await expect.poll(async () => (await options(page)).colormap).toBe('winter');
+  await page.selectOption('#fiberColor', 'global');
+  await expect(page.locator('#fiberColormap')).toBeHidden();
+});
+
+test('a loading card covers the canvas while WMC bundles load, in place of "No image loaded"', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/wmcdata/**', async route => {
+    const file = new URL(route.request().url()).pathname.split('/').pop();
+    if (file === '2.json') await gate;
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ coords: [[[0, 0, 0], [0, 0, 10], [0, 0, 20]]] }) });
+  });
+  const errors = await openViewer(page, { tracts: [
+    { name: 'A', color: [1, 0, 0], url: '/wmcdata/tracts/1.json' },
+    { name: 'B', color: [0, 0, 1], url: '/wmcdata/tracts/2.json' },
+  ] });
+  await expect(page.locator('#loadingOverlay')).toBeVisible();
+  await expect(page.locator('#loadingText')).toHaveText('Loading bundles: 2 of 2');
+  await expect(page.locator('#loadingProgress')).toHaveJSProperty('value', 1);
+  expect(await page.evaluate(() => window.testViewer.placeholderText)).toBe('');
+  await expect(page.locator('#tractBanner')).toBeHidden();
+  release();
+  await expect(page.locator('#loadingOverlay')).toBeHidden();
+  await expect(page.locator('#tractPanel .tract-row')).toHaveCount(2);
+  expect(await page.evaluate(() => window.testViewer.placeholderText)).not.toBe('');
   expect(errors).toEqual([]);
 });
