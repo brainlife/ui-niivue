@@ -112,7 +112,7 @@ async function loadTracts(nv, meshLoader, config) {
     // nifti.vue enumerates every .tck file and passes a colored mesh per file.
     // We do NOT load them all at once - a full tractogram can be several GB.
     // A selectable list lazily loads/unloads each bundle on demand.
-    setupTractSelector(nv, meshLoader, files, createTractControls(nv));
+    await setupTractSelector(nv, meshLoader, files, createTractControls(nv));
     return;
   }
   const controls = createTractControls(nv);
@@ -172,7 +172,7 @@ function previewLabel(shown, total) {
 // browser only ever holds the geometry the user has selected. Works for any
 // storage backend (osiris/local staged task, s3fs, or pub) because each bundle
 // is just a URL fetched when toggled on.
-function setupTractSelector(nv1, meshLoader, meshes, controls) {
+async function setupTractSelector(nv1, meshLoader, meshes, controls) {
   meshes = meshes.map((spec, index) => {
     const hue = index * 137.508 * Math.PI / 180;
     const color = [0, 2 * Math.PI / 3, 4 * Math.PI / 3].map(phase => Math.round(145 + 100 * Math.cos(hue + phase)));
@@ -283,14 +283,12 @@ function setupTractSelector(nv1, meshLoader, meshes, controls) {
   if (clrAll) clrAll.onclick = () =>
     meshes.forEach(spec => { spec._checkbox.checked = false; void unloadOne(spec); });
 
-  // kick off the auto-load subset sequentially (avoids hammering the network /
-  // WebGL with many concurrent mesh uploads)
-  (async () => {
-    for (const spec of meshes) {
-      if (autoload.has(spec.url)) await loadOne(spec);
-    }
-  })();
   updateSummary();
+  // Wait for the initial bundles so the loading card stays up until they finish.
+  // Load sequentially to avoid concurrent network / WebGL mesh uploads.
+  for (const spec of meshes) {
+    if (autoload.has(spec.url)) await loadOne(spec);
+  }
 }
 
 // Get the tract selector DOM, creating it if index.html doesn't provide it.
