@@ -301,6 +301,33 @@ test('tcks bundles are built once each, in their own colours', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('the loading card stays up until the first tcks bundle has loaded', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/slow/left.tck', async route => {
+    await gate;
+    return route.fulfill({ contentType: 'application/octet-stream', body: tckBytes(STREAMLINES) });
+  });
+  // As inside brainlife's iframe: the viewer reads the config once (from the parent
+  // page) and has no window.config of its own afterwards.
+  await page.addInitScript(() => {
+    let handed = null;
+    Object.defineProperty(window, 'config', { configurable: true, set(value) { handed = value; },
+      get() { setTimeout(() => delete window.config); return handed; } });
+  });
+  const errors = await openViewer(page, { datatype: 'neuro/tcks', meshes: [
+    { url: '/slow/left.tck', name: 'left', rgba255: [255,0,0,255] },
+    { url: '/fixture/right.tck', name: 'right', rgba255: [0,255,0,255] },
+  ] });
+  await expect(page.locator('#tractPanel .tract-row')).toHaveCount(2);
+  await expect(page.locator('#loadingOverlay')).toBeVisible();
+  release();
+  await expect(page.locator('#loadingOverlay')).toBeHidden();
+  await expect(page.locator('#tractSummary')).toContainText('1 / 2');
+  await expect(page.locator('.tract-row').filter({ hasText: 'left' }).locator('input')).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
 test('scalar colouring prefills the range from the file', async ({ page }) => {
   const errors = await openViewer(page, trxConfig('tracts.trx'));
   await expect(page.locator('#fiberColor option[value="dpv:FA"]')).toHaveText('FA (per point)');
